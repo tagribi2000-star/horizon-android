@@ -878,7 +878,7 @@ impl Launcher {
                     continue;
                 };
                 let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
-                let on = enabled.iter().any(|(id, on)| id == stem && *on);
+                let on = enabled.iter().any(|(id, on)| id.as_str() == stem && *on);
                 mods.push((stem.to_owned(), on, size));
             }
         }
