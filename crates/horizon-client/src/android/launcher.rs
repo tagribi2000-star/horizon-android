@@ -19,6 +19,7 @@ use winit::window::Window;
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Play,
+    Versions,
     Mods,
     Settings,
 }
@@ -356,55 +357,54 @@ impl Launcher {
 
     fn layout(&mut self, ui: &mut Ui, (left, right): (f32, f32)) {
         let (w, h) = (ui.c.width, ui.c.height);
-        // The signature: the wordmark, giant and faint, at the foot.
-        let size = (w * 0.24).min(220.0);
-        let mark_w = ui.c.measure("REKO", Face::Medium, size);
-        ui.text(
-            (w - mark_w) / 2.0,
-            h - size * 0.82,
-            "REKO",
-            Face::Medium,
-            size,
-            hex(P.plate, 1.0),
-        );
-        let content = Rect::new(left, 0.0, w - left - right, h);
-        let top = 64.0;
-        let page_h = match self.page {
-            Page::Play => self.play_page(ui, content, top + self.scroll),
-            Page::Mods => self.mods_page(ui, content, top + self.scroll),
-            Page::Settings => self.settings_page(ui, content, top + self.scroll),
-        };
-        // Scrolling stops at the end of the page.
-        let overflow = (page_h - h + 24.0).max(0.0);
-        self.scroll = self.scroll.max(-overflow);
-        // The bar over the page.
-        ui.c.rect(Rect::new(0.0, 0.0, w, 56.0), 0.0, hex(P.page, 1.0));
-        ui.text(left, 18.0, "REKO Launcher", Face::Medium, 17.0, hex(P.ink, 1.0));
-        let mut x = content.right();
+        let _ = left;
+        // The rail: the brand, then the pages, down the left.
+        let rail = (w * 0.19).clamp(180.0, 250.0);
+        ui.c.rect(Rect::new(0.0, 0.0, rail, h), 0.0, hex(P.plate, 1.0));
+        ui.text(18.0, 16.0, "REKO", Face::Medium, 24.0, hex(P.ink, 1.0));
+        ui.text(18.0, 46.0, "LAUNCHER", Face::Regular, 10.0, hex(P.muted, 1.0));
+        let mut item_y = 84.0;
         for (page, label) in [
-            (Page::Settings, "Settings"),
+            (Page::Play, "Home"),
+            (Page::Versions, "Versions"),
             (Page::Mods, "Mods"),
-            (Page::Play, "Play"),
+            (Page::Settings, "Settings"),
         ] {
-            let tw = ui.c.measure(label, Face::Medium, horizon_theme::UI.px) + 28.0;
-            x -= tw;
-            let r = Rect::new(x, 12.0, tw, CONTROL);
+            let r = Rect::new(10.0, item_y, rail - 20.0, 42.0);
             if self.page == page {
-                ui.c.rect(r, r.h / 2.0, hex(P.plate, 1.0));
+                ui.c.rect(r, 12.0, hex(P.accent, 1.0));
             }
-            ui.centred(
-                r,
+            ui.text(
+                r.x + 16.0,
+                r.y + 12.0,
                 label,
                 Face::Medium,
                 horizon_theme::UI.px,
-                hex(if self.page == page { P.ink } else { P.muted }, 1.0),
+                hex(if self.page == page { P.on_accent } else { P.ink }, 1.0),
             );
             if ui.tapped(r) && self.page != page {
                 self.page = page;
                 self.scroll = 0.0;
             }
-            x -= 4.0;
+            item_y += 50.0;
         }
+        ui.text(
+            18.0,
+            h - 40.0,
+            &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
+            Face::Regular,
+            11.0,
+            hex(P.muted, 1.0),
+        );
+        let content = Rect::new(rail + 22.0, 26.0, w - rail - 22.0 - right, h - 26.0);
+        let page_h = match self.page {
+            Page::Play => self.play_page(ui, content, content.y + self.scroll),
+            Page::Versions => self.versions_page(ui, content, content.y + self.scroll),
+            Page::Mods => self.mods_page(ui, content, content.y + self.scroll),
+            Page::Settings => self.settings_page(ui, content, content.y + self.scroll),
+        };
+        let overflow = (page_h - h + 24.0).max(0.0);
+        self.scroll = self.scroll.max(-overflow);
         if let Some(sign_in) = &self.sign_in {
             let state = sign_in.state();
             self.sign_in_dialog(ui, state);
@@ -424,39 +424,107 @@ impl Launcher {
     }
 
     /// Returns the page's height.
-    fn play_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
-        let caption = format!(
-            "Minecraft {} · {}",
-            horizon_core::VANILLA_VERSION,
-            self.status()
+    fn play_page(&mut self, ui: &mut Ui, r: Rect, y: f32) -> f32 {
+        let gap = 16.0;
+        let right_w = (r.w * 0.34).clamp(200.0, 340.0);
+        let left_w = (r.w - right_w - gap).max(160.0);
+        let card_h = 196.0f32.min(r.h - 12.0).max(150.0);
+        // The welcome card.
+        let card = Rect::new(r.x, y, left_w, card_h);
+        ui.c.rect(card, 18.0, hex(P.plate, 1.0));
+        ui.text(
+            card.x + 26.0,
+            card.y + 22.0,
+            "Welcome back.",
+            Face::Regular,
+            15.0,
+            hex(P.muted, 1.0),
         );
-        ui.text(r.x, y, &caption, Face::Regular, 12.0, hex(P.muted, 1.0));
-        y += 20.0;
-        let display = 44.0;
-        ui.text(r.x, y, "REKO Launcher", Face::Medium, display, hex(P.ink, 1.0));
-        // Play, the page's one main action.
-        let play = Rect::new(r.right() - 148.0, y + 4.0, 148.0, 44.0);
+        ui.text(
+            card.x + 26.0,
+            card.y + 44.0,
+            "Minecraft Java",
+            Face::Medium,
+            36.0,
+            hex(P.ink, 1.0),
+        );
+        ui.text(
+            card.x + 26.0,
+            card.y + 92.0,
+            "Your new journey starts here.",
+            Face::Regular,
+            14.0,
+            hex(P.ink_soft, 1.0),
+        );
+        let chip_y = card.bottom() - 44.0;
+        let chip = Rect::new(card.x + 26.0, chip_y, 168.0, 30.0);
+        ui.c.rect(chip, 15.0, hex(P.page, 1.0));
+        ui.text(
+            chip.x + 14.0,
+            chip.y + 8.0,
+            &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
+            Face::Regular,
+            12.0,
+            hex(P.ink, 1.0),
+        );
+        let state = Rect::new(chip.right() + 10.0, chip_y, 138.0, 30.0);
+        ui.c.rect(state, 15.0, hex(P.page, 1.0));
+        ui.text(
+            state.x + 14.0,
+            state.y + 8.0,
+            self.status(),
+            Face::Regular,
+            12.0,
+            hex(P.ink, 1.0),
+        );
+        let reload = Rect::new(card.right() - 112.0, chip_y - 2.0, 86.0, 34.0);
+        if ui.button(reload, "Reload", false, true) {
+            self.minecraft = None;
+        }
+        // The version card: what plays, and the one action.
+        let right_card = Rect::new(card.right() + gap, y, right_w, card_h);
+        ui.c.rect(right_card, 18.0, hex(P.plate, 1.0));
+        ui.text(
+            right_card.x + 22.0,
+            right_card.y + 20.0,
+            "Selected version",
+            Face::Regular,
+            13.0,
+            hex(P.muted, 1.0),
+        );
+        ui.text(
+            right_card.x + 22.0,
+            right_card.y + 42.0,
+            horizon_core::VANILLA_VERSION,
+            Face::Medium,
+            32.0,
+            hex(P.ink, 1.0),
+        );
+        ui.text(
+            right_card.x + 22.0,
+            right_card.y + 86.0,
+            "Vanilla, single player and servers",
+            Face::Regular,
+            12.0,
+            hex(P.muted, 1.0),
+        );
         let ready = self.paths.prepared() && !self.busy();
+        let play = Rect::new(
+            right_card.x + 22.0,
+            right_card.bottom() - 60.0,
+            (right_card.w - 44.0).max(80.0),
+            42.0,
+        );
         if ui.button(play, "Play", true, ready) {
             match install::game_args(&self.paths) {
                 Ok(args) => self.play = Some(args),
                 Err(e) => self.error = Some(e),
             }
         }
-        y += ui.c.line(Face::Medium, display) + 6.0;
-        let about = format!(
-            "{} for Android · Minecraft: Java Edition {}, rewritten in Rust and checked against the game itself.",
-            super::BUILD,
-            horizon_core::VANILLA_VERSION
-        );
-        for line in ui.c.wrap(&about, Face::Regular, 14.0, r.w.min(620.0)) {
-            ui.text(r.x, y, &line, Face::Regular, 14.0, hex(P.ink_soft, 1.0));
-            y += 21.0;
-        }
-        y += 18.0;
-        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
+        // Under the cards: a crash, an update, and the running task.
+        let mut y2 = y + card_h + 14.0;
         if let Some(crash) = self.crash.clone() {
-            let row = Rect::new(r.x, y, r.w, ROW);
+            let row = Rect::new(r.x, y2, r.w, ROW);
             ui.c.rect(
                 Rect::new(row.x - 10.0, row.y + row.h / 2.0 - 3.0, 6.0, 6.0),
                 3.0,
@@ -466,11 +534,11 @@ impl Launcher {
             if ui.row_button(row, "Dismiss", false, true) {
                 self.crash = None;
             }
-            y += ROW;
+            y2 += ROW;
         }
         let release = self.update.lock().unwrap().clone();
         if let Some(release) = release {
-            let row = Rect::new(r.x, y, r.w, ROW);
+            let row = Rect::new(r.x, y2, r.w, ROW);
             let size = format!("{} MB", release.size >> 20);
             ui.row(
                 row,
@@ -484,47 +552,64 @@ impl Launcher {
                     update::install(&release, paths, log)
                 });
             }
-            y += ROW;
+            y2 += ROW;
         }
+        y2 = self.task_and_error(ui, r, y2 + 10.0);
+        y2 - self.scroll
+    }
+
+    /// The versions page: the game files, the account and the preparation.
+    fn versions_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
+        ui.text(r.x, y, "Versions", Face::Medium, 34.0, hex(P.ink, 1.0));
+        y += 44.0;
+        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
+        let mut index = 0;
+        let mut next = |y: &mut f32| {
+            index += 1;
+            let row = Rect::new(r.x, *y, r.w, ROW);
+            *y += ROW;
+            (row, index)
+        };
         // 01 who plays.
-        let row = Rect::new(r.x, y, r.w, ROW);
+        let (row, i) = next(&mut y);
         let (name, detail) = match self.signed_in() {
-            Some(a) => (format!("Playing as {}", a.name), "Your Microsoft account. Online-mode servers know you by it.".to_owned()),
+            Some(a) => (
+                format!("Playing as {}", a.name),
+                "Your Microsoft account. Online-mode servers know you by it.".to_owned(),
+            ),
             None => (
                 "Not signed in".to_owned(),
-                "Sign in with the Microsoft account that owns Minecraft: Java Edition. REKO Launcher downloads the game files with it.".to_owned(),
+                "The game plays offline with the name in Settings. Signing in adds online-mode servers."
+                    .to_owned(),
             ),
         };
-        ui.row(row, 1, &name, &detail, 110.0);
-        if self.signed_in().is_none()
-            && ui.row_button(row, "Sign in", false, self.sign_in.is_none())
+        ui.row(row, i, &name, &detail, 110.0);
+        if self.signed_in().is_none() && ui.row_button(row, "Sign in", false, self.sign_in.is_none())
         {
             self.start_sign_in();
         }
-        y += ROW;
         // 02 the game files.
-        let row = Rect::new(r.x, y, r.w, ROW);
+        let (row, i) = next(&mut y);
         let detail = match self.minecraft() {
             Some(dir) if dir == self.paths.copied_minecraft() => {
                 "From the Minecraft folder you copied to this phone.".to_owned()
             }
-            Some(_) => "Downloaded from Mojang for your account.".to_owned(),
+            Some(_) => "Downloaded from Mojang.".to_owned(),
             None => format!(
-                "Not on this phone yet. Signing in downloads it, or copy a Minecraft folder with {} to {}.",
+                "Not on this phone yet. Install downloads it from Mojang, or copy a Minecraft folder with {} to {}.",
                 horizon_core::VANILLA_VERSION,
                 self.paths.copied_minecraft().display()
             ),
         };
         ui.row(
             row,
-            2,
+            i,
             &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
             &detail,
             110.0,
         );
-        y += ROW;
         // 03 the resources, prepared from them.
-        let row = Rect::new(r.x, y, r.w, ROW);
+        let (row, i) = next(&mut y);
         let (detail, label) = if self.paths.prepared() {
             (
                 "Prepared. REKO Launcher built them from your own Minecraft.",
@@ -537,11 +622,10 @@ impl Launcher {
             )
         };
         let wide = ui.button_width(label);
-        ui.row(row, 3, "Resources", detail, wide);
+        ui.row(row, i, "Resources", detail, wide);
         if ui.row_button(row, label, !self.paths.prepared(), !self.busy()) {
             self.prepare();
         }
-        y += ROW;
         y = self.task_and_error(ui, r, y + 12.0);
         y - self.scroll
     }
