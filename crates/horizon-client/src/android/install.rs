@@ -318,7 +318,7 @@ pub fn install(app: &AndroidApp, paths: &Paths, log: &dyn Fn(String)) -> Result<
         inputs: Default::default(),
         output: None,
     };
-    log("Preparing Horizon's resources (this takes a few minutes)".into());
+    log("Preparing REKO Launcher's resources (this takes a few minutes)".into());
     horizon_prepare::prepare(&options, &|line| log(line.into()))?;
     log("Copying the sounds".into());
     if let Err(e) = horizon_prepare::sounds(&paths.root, Some(&minecraft), &|line| log(line.into()))
