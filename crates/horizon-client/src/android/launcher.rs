@@ -740,7 +740,7 @@ impl Launcher {
             Some(a) => (format!("Playing as {}", a.name), "Your Microsoft account. Online-mode servers know you by it.".to_owned()),
             None => (
                 "Not signed in".to_owned(),
-                "Sign in with the Microsoft account that owns Minecraft: Java Edition. Horizon downloads the game files with it.".to_owned(),
+                "Sign in with the Microsoft account that owns Minecraft: Java Edition. REKO downloads the game files with it.".to_owned(),
             ),
         };
         ui.row(row, 1, &name, &detail, 110.0);
@@ -775,12 +775,12 @@ impl Launcher {
         let row = Rect::new(r.x, y, r.w, ROW);
         let (detail, label) = if self.paths.prepared() {
             (
-                "Prepared. Horizon built them from your own Minecraft.",
+                "Prepared. REKO built them from your own Minecraft.",
                 "Prepare again",
             )
         } else {
             (
-                "Not prepared. Horizon builds them from the files of your own Minecraft, once.",
+                "Not prepared. REKO builds them from the files of your own Minecraft, once.",
                 "Install",
             )
         };

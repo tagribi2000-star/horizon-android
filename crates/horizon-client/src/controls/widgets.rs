@@ -67,15 +67,15 @@ pub(super) fn on_accent() -> u32 {
     color::on_accent()
 }
 
-/// REKO's floating button: rust red on near-black, the launcher's colours.
+/// REKO's floating button: luminous blue on near-black, the launcher's colours.
 pub(super) fn reko_ball_fill() -> u32 {
-    0xE6_12_0B_08
+    0xE6_08_0C_12
 }
 pub(super) fn reko_ball_edge() -> u32 {
-    0xFF_B7_41_0E
+    0xFF_4F_D8_FF
 }
 pub(super) fn reko_ball_ink() -> u32 {
-    0xFF_F2_E4_D4
+    0xFF_EA_F9_FF
 }
 
 pub(super) fn plate(ui: &mut Ui, r: Rect, radius: f32, colour: u32) {
