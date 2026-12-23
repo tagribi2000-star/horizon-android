@@ -1,4 +1,4 @@
-//! "RUST EDITION" under the classic title screen's logo.
+//! "REKO EDITION" under the classic title screen's logo.
 //!
 //! Vanilla's `textures/gui/title/edition.png` reads "JAVA EDITION". Horizon
 //! never ships Mojang's art, so the banner is rebuilt at load time from the
@@ -38,9 +38,7 @@ const LETTER_GAP: usize = 6;
 const GLYPH_WIDTH: usize = 42;
 /// The first face column, as "JAVA"'s.
 const FIRST_FACE: usize = 4;
-/// Where the "T" starts: one letter gap after the S, as "EDITION"'s "T" sat
-/// there before Horizon drew its own.
-const T_LEFT: usize = FIRST_FACE + 3 * (GLYPH_WIDTH + LETTER_GAP) + 1;
+/// "REKO" fills "JAVA"'s four columns: the last face ends before "EDITION".
 
 /// Horizon's R, U and S: face rectangles `[x0, y0, x1, y1)` in texels from the
 /// face's top-left, 42 wide and 39 tall, with 11-texel stems, 10-texel bars and
@@ -67,7 +65,26 @@ const R: &[[usize; 4]] = &[
     [30, 34, 41, 37],
     [31, 37, 42, 39],
 ];
-const U: &[[usize; 4]] = &[[0, 0, 11, 32], [31, 0, 42, 32], [7, 29, 35, 39]];
+const E: &[[usize; 4]] = &[
+    [0, 0, 11, 39],
+    [0, 0, 42, 10],
+    [0, 15, 35, 25],
+    [0, 29, 42, 39],
+];
+const K: &[[usize; 4]] = &[
+    [0, 0, 11, 39],
+    [31, 0, 42, 10],
+    [24, 7, 35, 17],
+    [17, 14, 28, 26],
+    [24, 22, 35, 32],
+    [31, 29, 42, 39],
+];
+const O: &[[usize; 4]] = &[
+    [0, 0, 11, 39],
+    [31, 0, 42, 39],
+    [0, 0, 42, 10],
+    [0, 29, 42, 39],
+];
 const S: &[[usize; 4]] = &[
     [7, 0, 42, 10],
     [0, 7, 11, 19],
@@ -75,10 +92,7 @@ const S: &[[usize; 4]] = &[
     [31, 21, 42, 32],
     [0, 29, 35, 39],
 ];
-/// "EDITION"'s "T" measured: a 39-texel bar 10 deep over an 11-texel stem.
-const T: &[[usize; 4]] = &[[0, 0, 39, 10], [16, 0, 27, 39]];
-
-/// The banner rebuilt to read "RUST EDITION", or `None` when the texture is
+/// The banner rebuilt to read "REKO EDITION", or `None` when the texture is
 /// not vanilla's (a resource pack's own).
 pub fn rust_edition(width: u32, height: u32, pixels: &[u8]) -> Option<Vec<u8>> {
     (fingerprint(width, height, pixels) == VANILLA).then(|| compose(pixels))
@@ -153,9 +167,9 @@ impl Palette {
 /// Faces of the new glyphs, positioned in the texture.
 fn glyph_faces() -> Vec<bool> {
     let mut face = vec![false; WIDTH * HEIGHT];
-    let glyphs = [R, U, S].into_iter().enumerate();
+    let glyphs = [R, E, K, O].into_iter().enumerate();
     let lefts = glyphs.map(|(i, g)| (FIRST_FACE + i * (GLYPH_WIDTH + LETTER_GAP), g));
-    for (left, glyph) in lefts.chain([(T_LEFT, T)]) {
+    for (left, glyph) in lefts {
         for &[x0, y0, x1, y1] in glyph {
             for y in FACE_TOP + y0..FACE_TOP + y1 {
                 for x in left + x0..left + x1 {
