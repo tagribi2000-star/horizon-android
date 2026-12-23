@@ -19,6 +19,7 @@ use winit::window::Window;
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Play,
+    Mods,
     Settings,
 }
 
@@ -331,11 +332,11 @@ impl Launcher {
         let (w, h) = (ui.c.width, ui.c.height);
         // The signature: the wordmark, giant and faint, at the foot.
         let size = (w * 0.24).min(220.0);
-        let mark_w = ui.c.measure("Horizon", Face::Medium, size);
+        let mark_w = ui.c.measure("REKO", Face::Medium, size);
         ui.text(
             (w - mark_w) / 2.0,
             h - size * 0.82,
-            "Horizon",
+            "REKO",
             Face::Medium,
             size,
             hex(P.plate, 1.0),
@@ -344,6 +345,7 @@ impl Launcher {
         let top = 64.0;
         let page_h = match self.page {
             Page::Play => self.play_page(ui, content, top + self.scroll),
+            Page::Mods => self.mods_page(ui, content, top + self.scroll),
             Page::Settings => self.settings_page(ui, content, top + self.scroll),
         };
         // Scrolling stops at the end of the page.
@@ -351,9 +353,13 @@ impl Launcher {
         self.scroll = self.scroll.max(-overflow);
         // The bar over the page.
         ui.c.rect(Rect::new(0.0, 0.0, w, 56.0), 0.0, hex(P.page, 1.0));
-        ui.text(left, 18.0, "Horizon", Face::Medium, 17.0, hex(P.ink, 1.0));
+        ui.text(left, 18.0, "REKO Launcher", Face::Medium, 17.0, hex(P.ink, 1.0));
         let mut x = content.right();
-        for (page, label) in [(Page::Settings, "Settings"), (Page::Play, "Play")] {
+        for (page, label) in [
+            (Page::Settings, "Settings"),
+            (Page::Mods, "Mods"),
+            (Page::Play, "Play"),
+        ] {
             let tw = ui.c.measure(label, Face::Medium, horizon_theme::UI.px) + 28.0;
             x -= tw;
             let r = Rect::new(x, 12.0, tw, CONTROL);
@@ -827,18 +833,167 @@ impl Launcher {
             self.page = Page::Play;
             self.scroll = 0.0;
         }
+        // Copying the report that helps find what went wrong.
+        let (row, i) = next(&mut y);
+        ui.row(
+            row,
+            i,
+            "Copy diagnostics",
+            "Copies this phone, the build, the game folder, the mods and the last error to the clipboard, to send when something goes wrong.",
+            150.0,
+        );
+        if ui.row_button(row, "Copy", false, true) {
+            let report = self.diagnostics();
+            jni::platform("clipboard_set", &report);
+            jni::platform("toast", "Diagnostics copied.");
+        }
         // About.
         let (row, i) = next(&mut y);
         ui.row(
             row,
             i,
-            &format!("Horizon {}", super::BUILD),
+            &format!("REKO Launcher {}", super::BUILD),
             "Not an official Minecraft product. Not approved by or associated with Mojang or Microsoft.",
             0.0,
         );
         y = self.task_and_error(ui, r, y + 12.0);
         y - self.scroll
     }
+
+    /// The `.hmod` mods in the game's folder, and whether horizon-mods.txt has them on.
+    fn mods(&self) -> Vec<(String, bool, u64)> {
+        let dir = self.paths.home.join("horizon-mods");
+        let enabled = enabled_mods(&self.paths.home);
+        let mut mods: Vec<(String, bool, u64)> = Vec::new();
+        if let Ok(entries) = std::fs::read_dir(&dir) {
+            for entry in entries.flatten() {
+                let path = entry.path();
+                let is_hmod = path
+                    .extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("hmod"));
+                if !is_hmod {
+                    continue;
+                }
+                let Some(stem) = path.file_stem().and_then(|s| s.to_str()) else {
+                    continue;
+                };
+                let size = entry.metadata().map(|m| m.len()).unwrap_or(0);
+                let on = enabled.iter().any(|(id, on)| id == stem && *on);
+                mods.push((stem.to_owned(), on, size));
+            }
+        }
+        mods.sort_by(|a, b| a.0.cmp(&b.0));
+        mods
+    }
+
+    /// Turns a mod on or off in the game's horizon-mods.txt.
+    fn set_mod(&self, id: &str, on: bool) {
+        let path = self.paths.home.join("horizon-mods.txt");
+        let text = std::fs::read_to_string(&path).unwrap_or_default();
+        let key = format!("mod.{id}");
+        let mut lines: Vec<String> = text
+            .lines()
+            .filter(|l| l.split_once(':').is_none_or(|(k, _)| k.trim() != key))
+            .map(str::to_owned)
+            .collect();
+        lines.push(format!("{key}:{}", if on { "true" } else { "false" }));
+        let _ = std::fs::write(path, lines.join("\n") + "\n");
+    }
+
+    /// The mods page: the `.hmod` files the game loads, each on or off.
+    fn mods_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
+        ui.text(r.x, y, "Mods", Face::Medium, 44.0, hex(P.ink, 1.0));
+        y += ui.c.line(Face::Medium, 44.0) + 4.0;
+        ui.text(
+            r.x,
+            y,
+            "The game's own .hmod mods. Java .jar mods do not run on this engine.",
+            Face::Regular,
+            14.0,
+            hex(P.muted, 1.0),
+        );
+        y += 34.0;
+        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
+        let mods = self.mods();
+        if mods.is_empty() {
+            y += 24.0;
+            ui.text(
+                r.x,
+                y,
+                &format!(
+                    "No .hmod mods yet. Put them in {}",
+                    self.paths.home.join("horizon-mods").display()
+                ),
+                Face::Regular,
+                14.0,
+                hex(P.muted, 1.0),
+            );
+            y += 28.0;
+        }
+        let mut toggled: Option<(String, bool)> = None;
+        let mut removed: Option<String> = None;
+        for (index, (id, on, size)) in mods.iter().enumerate() {
+            let row = Rect::new(r.x, y, r.w, ROW);
+            let detail = format!("{} · {} KB", if *on { "On" } else { "Off" }, size / 1024);
+            let area = ui.row(row, index + 1, id, &detail, 118.0);
+            if let Some(now) = ui.switch(area, *on) {
+                toggled = Some((id.clone(), now));
+            }
+            let del = Rect::new(area.x, area.y + (area.h - CONTROL) / 2.0, 62.0, CONTROL);
+            if ui.button(del, "Delete", false, true) {
+                removed = Some(id.clone());
+            }
+            y += ROW;
+        }
+        if let Some((id, on)) = toggled {
+            self.set_mod(&id, on);
+        }
+        if let Some(id) = removed {
+            let path = self.paths.home.join("horizon-mods").join(format!("{id}.hmod"));
+            if let Err(e) = std::fs::remove_file(&path) {
+                self.error = Some(format!("Could not delete {id}: {e}"));
+            }
+        }
+        y = self.task_and_error(ui, r, y + 12.0);
+        y - self.scroll
+    }
+
+    /// The report the Copy diagnostics row puts on the clipboard.
+    fn diagnostics(&self) -> String {
+        let mut out = String::new();
+        out.push_str(&format!("REKO Launcher {}\n", super::BUILD));
+        out.push_str(&format!(
+            "Device: {}\n",
+            jni::platform("model", "").unwrap_or_else(|| "unknown".into())
+        ));
+        out.push_str(&format!("Minecraft: {}\n", horizon_core::VANILLA_VERSION));
+        out.push_str(&format!("Resources prepared: {}\n", self.paths.prepared()));
+        out.push_str(&format!("Game folder: {}\n", self.paths.home.display()));
+        out.push_str(&format!("Mods: {}\n", self.mods().len()));
+        if let Some(crash) = &self.crash {
+            out.push_str(&format!("Last crash:\n{crash}\n"));
+        }
+        if let Some(error) = &self.error {
+            out.push_str(&format!("Last error:\n{error}\n"));
+        }
+        out
+    }
+}
+
+/// The `mod.<id>:true|false` lines of the game's horizon-mods.txt.
+fn enabled_mods(dir: &std::path::Path) -> Vec<(String, bool)> {
+    let text = std::fs::read_to_string(dir.join("horizon-mods.txt")).unwrap_or_default();
+    let mut out: Vec<(String, bool)> = Vec::new();
+    for line in text.lines() {
+        let Some((key, value)) = line.split_once(':') else {
+            continue;
+        };
+        let Some(id) = key.trim().strip_prefix("mod.") else {
+            continue;
+        };
+        out.push((id.to_owned(), value.trim().eq_ignore_ascii_case("true")));
+    }
+    out
 }
 
 /// One `key:value` line of the game's horizon.txt (`ui_theme::preference`).
