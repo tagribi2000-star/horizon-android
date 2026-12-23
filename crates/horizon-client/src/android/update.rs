@@ -77,7 +77,7 @@ pub fn check() -> Arc<Mutex<Option<Release>>> {
     std::thread::spawn(move || match newer() {
         Ok(Some(release)) => {
             log::info!(
-                "Horizon launcher: update {} ({}) is out",
+                "REKO Launcher: update {} ({}) is out",
                 release.name,
                 release.code
             );
