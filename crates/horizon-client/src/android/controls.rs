@@ -35,7 +35,7 @@ pub fn selected(home: &Path) -> String {
 }
 
 /// The marker on the first line of a settings backup.
-const SETTINGS_HEADER: &str = "# Horizon for Android: touch settings";
+const SETTINGS_HEADER: &str = "# REKO Launcher: touch settings";
 
 /// What a picked file imported as.
 pub enum Imported {
