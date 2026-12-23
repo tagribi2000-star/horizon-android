@@ -23,9 +23,11 @@ enum Page {
     Settings,
 }
 
-/// A text field the soft keyboard types into: the client ID.
+/// A text field the soft keyboard types into: the client ID, or the offline player's name.
 struct Editing {
     text: String,
+    /// True for the offline player's name, false for the Azure client ID.
+    player: bool,
 }
 
 pub struct Launcher {
@@ -207,9 +209,10 @@ impl Launcher {
             }
             return;
         }
-        let Some(editing) = &mut self.editing else {
+        let Some(editing) = self.editing.as_mut() else {
             return;
         };
+        let mut commit: Option<(String, bool)> = None;
         for t in typed {
             match t {
                 jni::Typed::Back => {}
@@ -218,13 +221,19 @@ impl Launcher {
                     editing.text.pop();
                 }
                 jni::Typed::Enter => {
-                    let id = editing.text.trim().to_owned();
-                    self.save_client_id(&id);
-                    self.editing = None;
-                    jni::show_keyboard(false);
-                    return;
+                    commit = Some((editing.text.trim().to_owned(), editing.player));
+                    break;
                 }
             }
+        }
+        if let Some((value, player)) = commit {
+            self.editing = None;
+            if player {
+                self.save_player_name(&value);
+            } else {
+                self.save_client_id(&value);
+            }
+            jni::show_keyboard(false);
         }
     }
 
@@ -248,6 +257,23 @@ impl Launcher {
             });
         }
         self.error = Some(done.join(" "));
+    }
+
+    /// Keeps the offline player's name in the game's horizon-player.txt.
+    fn save_player_name(&mut self, name: &str) {
+        if !horizon_client::offline_name::is_valid(name) {
+            self.error = Some(
+                "That name cannot be used: letters, digits and _ only, 1 to 16 characters.".into(),
+            );
+            return;
+        }
+        let path = self
+            .paths
+            .home
+            .join(horizon_client::offline_name::FILE);
+        if let Err(e) = std::fs::write(&path, format!("name:{name}\n")) {
+            self.error = Some(format!("The name could not be saved: {e}"));
+        }
     }
 
     fn save_client_id(&mut self, id: &str) {
@@ -407,7 +433,7 @@ impl Launcher {
         ui.text(r.x, y, &caption, Face::Regular, 12.0, hex(P.muted, 1.0));
         y += 20.0;
         let display = 44.0;
-        ui.text(r.x, y, "Horizon", Face::Medium, display, hex(P.ink, 1.0));
+        ui.text(r.x, y, "REKO Launcher", Face::Medium, display, hex(P.ink, 1.0));
         // Play, the page's one main action.
         let play = Rect::new(r.right() - 148.0, y + 4.0, 148.0, 44.0);
         let ready = self.paths.prepared() && !self.busy();
@@ -695,13 +721,38 @@ impl Launcher {
                 }
             }
         }
+        // The offline player's name: what the game and the servers call this player.
+        let (row, i) = next(&mut y);
+        let kept = horizon_client::offline_name::kept(&self.paths.home);
+        let editing_player = self.editing.as_ref().is_some_and(|e| e.player);
+        let detail = match (&self.editing, &kept) {
+            (Some(e), _) if e.player => format!("{}|", e.text),
+            (_, Some(name)) => format!("{name}. The game plays with this name, signed in or not."),
+            _ => "Not set. The game makes one up on its first start; set it here to pick your own."
+                .to_owned(),
+        };
+        ui.row(row, i, "Offline player name", &detail, 90.0);
+        if editing_player {
+            if ui.row_button(row, "Save", true, true) {
+                let name = self.editing.take().map(|e| e.text).unwrap_or_default();
+                self.save_player_name(name.trim());
+                jni::show_keyboard(false);
+            }
+        } else if ui.row_button(row, "Edit", false, self.editing.is_none()) {
+            self.editing = Some(Editing {
+                text: kept.unwrap_or_default(),
+                player: true,
+            });
+            jni::take_typed();
+            jni::show_keyboard(true);
+        }
         // The Azure app the sign-in uses.
         let (row, i) = next(&mut y);
-        let editing = self.editing.is_some();
+        let editing = self.editing.as_ref().is_some_and(|e| !e.player);
         let detail = match (&self.editing, account::client_id()) {
-            (Some(e), _) => format!("{}|", e.text),
-            (None, Some(id)) => id,
-            (None, None) => {
+            (Some(e), _) if !e.player => format!("{}|", e.text),
+            (_, Some(id)) => id,
+            (_, None) => {
                 "Not set. Sign-in needs the client ID of an Azure app Mojang approved.".into()
             }
         };
@@ -715,6 +766,7 @@ impl Launcher {
         } else if ui.row_button(row, "Edit", false, true) {
             self.editing = Some(Editing {
                 text: account::client_id().unwrap_or_default(),
+                player: false,
             });
             jni::take_typed();
             jni::show_keyboard(true);
