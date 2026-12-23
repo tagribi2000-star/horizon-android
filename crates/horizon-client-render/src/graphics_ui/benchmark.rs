@@ -95,7 +95,7 @@ pub(super) fn sheet(view: &Arc<BenchmarkView>) -> Sheet<Page, Item> {
         action(
             Apply,
             "Apply recommended settings",
-            "Only the settings shown below change. A different graphics API takes effect the next time you start Horizon.",
+            "Only the settings shown below change. A different graphics API takes effect the next time you start REKO Launcher.",
             "graphics-benchmark-apply",
             view.can_apply,
         ),
