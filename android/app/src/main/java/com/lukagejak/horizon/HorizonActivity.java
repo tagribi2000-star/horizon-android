@@ -198,6 +198,18 @@ public class HorizonActivity extends NativeActivity {
             case "sound":
                 runOnUiThread(() -> playSound(arg));
                 return null;
+            case "session_start":
+                runOnUiThread(() -> {
+                    try {
+                        startForegroundService(new Intent(this, RekoSessionService.class));
+                    } catch (RuntimeException ignored) {
+                        // No service on this build: the game still runs, just killable.
+                    }
+                });
+                return null;
+            case "session_stop":
+                runOnUiThread(() -> stopService(new Intent(this, RekoSessionService.class)));
+                return null;
             case "restart":
                 // Start the app again after a crash, so the launcher shows the
                 // summary instead of the app closing. The system launches it,

@@ -40,6 +40,7 @@ impl Shell {
     /// same window, not out of the app.
     fn back_to_launcher(&mut self, event_loop: &ActiveEventLoop) {
         log::info!("Horizon: back to the launcher");
+        super::jni::session(false);
         self.state = State::Launcher(Box::new(Launcher::new(
             self.app.clone(),
             self.paths.clone(),
@@ -64,6 +65,7 @@ impl Shell {
             Ok(mut game) => {
                 game.resumed(event_loop);
                 self.state = State::Game(Box::new(game));
+                super::jni::session(true);
             }
             Err(e) => {
                 log::error!("Horizon: the game could not start: {e}");

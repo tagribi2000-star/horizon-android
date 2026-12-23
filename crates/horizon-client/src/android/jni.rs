@@ -146,6 +146,12 @@ pub fn set_activity(app: &winit::platform::android::activity::AndroidApp) {
 }
 
 /// Calls `HorizonActivity.platform(op, arg)`; `None` when it returned null or failed.
+/// The game session's foreground service: on while a world is running, so
+/// Android leaves the process alone when the player goes away.
+pub fn session(on: bool) {
+    platform(if on { "session_start" } else { "session_stop" }, "");
+}
+
 /// A short REKO UI sound: `"click"`, `"open"`, `"close"` or `"start"`.
 /// Silent when the player turned sounds off in the launcher's settings.
 pub fn sound(name: &str) {
