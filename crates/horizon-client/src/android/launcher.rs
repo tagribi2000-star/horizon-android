@@ -122,7 +122,7 @@ impl Launcher {
 
     pub fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
-            match event_loop.create_window(Window::default_attributes().with_title("Horizon")) {
+            match event_loop.create_window(Window::default_attributes().with_title("REKO Launcher")) {
                 Ok(w) => self.window = Some(Arc::new(w)),
                 Err(e) => {
                     log::error!("Horizon launcher: no window: {e}");
@@ -492,7 +492,7 @@ impl Launcher {
             Some(a) => (format!("Playing as {}", a.name), "Your Microsoft account. Online-mode servers know you by it.".to_owned()),
             None => (
                 "Not signed in".to_owned(),
-                "Sign in with the Microsoft account that owns Minecraft: Java Edition. Horizon downloads the game files with it.".to_owned(),
+                "Sign in with the Microsoft account that owns Minecraft: Java Edition. REKO Launcher downloads the game files with it.".to_owned(),
             ),
         };
         ui.row(row, 1, &name, &detail, 110.0);
@@ -527,12 +527,12 @@ impl Launcher {
         let row = Rect::new(r.x, y, r.w, ROW);
         let (detail, label) = if self.paths.prepared() {
             (
-                "Prepared. Horizon built them from your own Minecraft.",
+                "Prepared. REKO Launcher built them from your own Minecraft.",
                 "Prepare again",
             )
         } else {
             (
-                "Not prepared. Horizon builds them from the files of your own Minecraft, once.",
+                "Not prepared. REKO Launcher builds them from the files of your own Minecraft, once.",
                 "Install",
             )
         };
