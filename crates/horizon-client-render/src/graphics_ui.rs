@@ -92,7 +92,7 @@ impl Page {
             Page::General => "How far you see, the window and the HUD.",
             Page::Quality => "The sky and weather, lighting, textures and the image.",
             Page::Performance => "Chunk loading, culling and power use.",
-            Page::Shaders => "Shader packs, Horizon's and shaders/ folder ones, and their options.",
+            Page::Shaders => "Shader packs, the built-in ones and shaders/ folder ones, and their options.",
             Page::Advanced => "How frames reach the screen, and the performance overlay.",
             Page::Hdr => "Brighter-than-white output on an HDR display.",
             Page::Benchmark => benchmark::ABOUT,
@@ -572,7 +572,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                     h(
                         H::ShaderPacks,
                         High,
-                        "Picks a shader pack, Horizon's or a shaders/ folder one, and sets its options.",
+                        "Picks a shader pack, a built-in one or a shaders/ folder one, and sets its options.",
                     ),
                     h(
                         H::ShadowCache,
@@ -674,7 +674,7 @@ pub fn rows() -> Vec<(Page, Vec<(&'static str, Vec<Setting>)>)> {
                         h(
                             H::HdrLook,
                             None,
-                            "Horizon: light sources and the sun shine past white. Vanilla: just as SDR.",
+                            "REKO: light sources and the sun shine past white. Vanilla: just as SDR.",
                         ),
                     ],
                 ),
@@ -913,7 +913,7 @@ impl H {
     fn label(self, s: &Settings, out: &EffectiveOutput) -> Text {
         let g = &s.horizon;
         match self {
-            H::Preset => labelled("Horizon Preset", g.preset.label()),
+            H::Preset => labelled("REKO Preset", g.preset.label()),
             H::LodDistance => match g.lod_distance {
                 0 => labelled("LOD Distance", "Off"),
                 n => labelled("LOD Distance", lang::tr("%s chunks", &[&n])),
@@ -1025,7 +1025,7 @@ impl H {
                     _ if out.pack_lights => (s.running_pack.as_deref())
                         .unwrap_or_else(|| crate::shader_ui::pack_name(s))
                         .to_owned(),
-                    HdrLook::Horizon => lang::get_or("horizon.hdr.look.horizon", "Horizon"),
+                    HdrLook::Horizon => lang::get_or("horizon.hdr.look.horizon", "REKO"),
                     HdrLook::Vanilla => lang::get_or("horizon.hdr.look.vanilla", "Vanilla"),
                 }),
             ),
@@ -1218,7 +1218,7 @@ impl Item {
     /// picture, the HUD in it, at paper white.
     pub(crate) fn blocked(self, s: &Settings, out: &EffectiveOutput) -> Option<&'static str> {
         if !self.available() {
-            return Some("This feature is not yet available in Horizon.");
+            return Some("This feature is not yet available in REKO Launcher.");
         }
         match self {
             Item::Horizon(
