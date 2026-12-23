@@ -8,7 +8,7 @@ use super::jni;
 use super::ui::{CONTROL, GUTTER, Pointer, ROW, Ui};
 use super::update::{self, Release};
 use crate::account;
-use horizon_theme::DARK as P;
+use horizon_theme::REKO as P;
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 use winit::event::{TouchPhase, WindowEvent};
@@ -19,9 +19,9 @@ use winit::window::Window;
 #[derive(Clone, Copy, PartialEq)]
 enum Page {
     Play,
-    Versions,
     Mods,
     Settings,
+    Account,
 }
 
 /// A text field the soft keyboard types into: the client ID, or the offline player's name.
@@ -49,6 +49,10 @@ pub struct Launcher {
     editing: Option<Editing>,
     /// The touch controls, kept in the game's horizon.txt.
     touch: bool,
+    /// The launcher's own sounds, also from horizon.txt.
+    sounds: bool,
+    /// The start sound has played.
+    greeted: bool,
     started: Instant,
     /// The game's last crash, from its crash-reports folder.
     crash: Option<String>,
@@ -78,6 +82,8 @@ impl Launcher {
     pub fn new(app: AndroidApp, paths: Paths, crash: Option<String>) -> Self {
         let touch = horizon_client::ui_theme::preference(&paths.home, "touchControls")
             .is_none_or(|v| v != "false");
+        let sounds = horizon_client::ui_theme::preference(&paths.home, "sounds")
+            .is_none_or(|v| v != "false");
         let mut launcher = Self {
             app,
             paths,
@@ -93,6 +99,8 @@ impl Launcher {
             accounts: account::Accounts::load(),
             editing: None,
             touch,
+            sounds,
+            greeted: false,
             started: Instant::now(),
             crash,
             insets: None,
@@ -123,7 +131,7 @@ impl Launcher {
 
     pub fn resumed(&mut self, event_loop: &ActiveEventLoop) {
         if self.window.is_none() {
-            match event_loop.create_window(Window::default_attributes().with_title("REKO Launcher")) {
+            match event_loop.create_window(Window::default_attributes().with_title("Horizon")) {
                 Ok(w) => self.window = Some(Arc::new(w)),
                 Err(e) => {
                     log::error!("Horizon launcher: no window: {e}");
@@ -338,6 +346,13 @@ impl Launcher {
         let inset = |i: usize| insets[i] / renderer.scale;
         let margins = (inset(0).max(GUTTER), inset(2).max(GUTTER));
         let pointer = std::mem::take(&mut self.pointer.tap);
+        if !self.greeted {
+            self.greeted = true;
+            jni::sound("start");
+        }
+        if pointer.is_some() {
+            jni::sound("click");
+        }
         let scroll = std::mem::take(&mut self.pointer.scroll);
         self.scroll = (self.scroll + scroll).min(0.0);
         let tap_pointer = Pointer {
@@ -357,58 +372,276 @@ impl Launcher {
 
     fn layout(&mut self, ui: &mut Ui, (left, right): (f32, f32)) {
         let (w, h) = (ui.c.width, ui.c.height);
-        let _ = left;
-        // The rail: the brand, then the pages, down the left.
-        let rail = (w * 0.19).clamp(180.0, 250.0);
-        ui.c.rect(Rect::new(0.0, 0.0, rail, h), 0.0, hex(P.plate, 1.0));
-        ui.text(18.0, 16.0, "REKO", Face::Medium, 24.0, hex(P.ink, 1.0));
-        ui.text(18.0, 46.0, "LAUNCHER", Face::Regular, 10.0, hex(P.muted, 1.0));
-        let mut item_y = 84.0;
+        // The backdrop: a soft glow of the accent at the top, down into the page's black.
+        let bands = 40;
+        let band = h / bands as f32 + 1.0;
+        for i in 0..bands {
+            let t = i as f32 / (bands - 1) as f32;
+            let t = t * t;
+            ui.c.rect(
+                Rect::new(0.0, i as f32 * band, w, band),
+                0.0,
+                blend(hex(P.plate_soft, 1.0), hex(P.page, 1.0), t.min(1.0)),
+            );
+        }
+        ui.c.rect(
+            Rect::new(0.0, 0.0, w, 2.0),
+            0.0,
+            hex(P.accent, 0.55),
+        );
+        // The signature: the wordmark, giant and faint, at the foot.
+        let size = (w * 0.24).min(220.0);
+        let mark_w = ui.c.measure("REKO", Face::Medium, size);
+        ui.text(
+            (w - mark_w) / 2.0,
+            h - size * 0.82,
+            "REKO",
+            Face::Medium,
+            size,
+            hex(P.plate, 1.0),
+        );
+        let content = Rect::new(left, 0.0, w - left - right, h);
+        let top = 64.0;
+        let page_h = match self.page {
+            Page::Play => self.play_page(ui, content, top + self.scroll),
+            Page::Mods => self.mods_page(ui, content, top + self.scroll),
+            Page::Settings => self.settings_page(ui, content, top + self.scroll),
+            Page::Account => self.account_page(ui, content, top + self.scroll),
+        };
+        // Scrolling stops at the end of the page.
+        let overflow = (page_h - h + 24.0).max(0.0);
+        self.scroll = self.scroll.max(-overflow);
+        // The bar over the page.
+        ui.c.rect(Rect::new(0.0, 0.0, w, 56.0), 0.0, hex(P.page, 1.0));
+        ui.text(left, 18.0, "REKO Launcher", Face::Medium, 17.0, hex(P.ink, 1.0));
+        // The account, at the top right: whose game this is.
+        let chip_w = 168.0f32.min(content.w * 0.34);
+        let chip = Rect::new(content.right() - chip_w, 12.0, chip_w, CONTROL);
+        let who = self
+            .signed_in()
+            .map(|a| a.name.clone())
+            .or_else(|| horizon_client::offline_name::kept(&self.paths.home))
+            .unwrap_or_else(|| "Account".to_owned());
+        let on = self.page == Page::Account;
+        ui.c.rect(
+            chip,
+            chip.h / 2.0,
+            hex(if on { P.plate } else { P.plate_soft }, 1.0),
+        );
+        let dot = Rect::new(chip.x + 6.0, chip.y + (chip.h - 24.0) / 2.0, 24.0, 24.0);
+        ui.c.rect(dot, 12.0, hex(P.accent, 1.0));
+        let initial = who
+            .chars()
+            .next()
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_else(|| "R".to_owned());
+        let iw = ui.c.measure(&initial, Face::Medium, 13.0);
+        ui.text(
+            dot.x + (24.0 - iw) / 2.0,
+            dot.y + (24.0 - 13.0) / 2.0,
+            &initial,
+            Face::Medium,
+            13.0,
+            hex(P.on_accent, 1.0),
+        );
+        let label = ui.c.fit(&who, Face::Medium, 13.0, chip_w - 40.0);
+        ui.text(
+            chip.x + 36.0,
+            chip.y + (chip.h - 13.0) / 2.0,
+            &label,
+            Face::Medium,
+            13.0,
+            hex(P.ink, 1.0),
+        );
+        if ui.tapped(chip) && !on {
+            self.page = Page::Account;
+            self.scroll = 0.0;
+            jni::sound("open");
+        }
+        let mut x = chip.x - 8.0;
         for (page, label) in [
-            (Page::Play, "Home"),
-            (Page::Versions, "Versions"),
-            (Page::Mods, "Mods"),
             (Page::Settings, "Settings"),
+            (Page::Mods, "Mods"),
+            (Page::Play, "Play"),
         ] {
-            let r = Rect::new(10.0, item_y, rail - 20.0, 42.0);
+            let tw = ui.c.measure(label, Face::Medium, horizon_theme::UI.px) + 28.0;
+            x -= tw;
+            let r = Rect::new(x, 12.0, tw, CONTROL);
             if self.page == page {
-                ui.c.rect(r, 12.0, hex(P.accent, 1.0));
+                ui.c.rect(r, r.h / 2.0, hex(P.plate, 1.0));
             }
-            ui.text(
-                r.x + 16.0,
-                r.y + 12.0,
+            ui.centred(
+                r,
                 label,
                 Face::Medium,
                 horizon_theme::UI.px,
-                hex(if self.page == page { P.on_accent } else { P.ink }, 1.0),
+                hex(if self.page == page { P.ink } else { P.muted }, 1.0),
             );
             if ui.tapped(r) && self.page != page {
                 self.page = page;
                 self.scroll = 0.0;
+                jni::sound(if page == Page::Play { "close" } else { "open" });
             }
-            item_y += 50.0;
+            x -= 4.0;
         }
-        ui.text(
-            18.0,
-            h - 40.0,
-            &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
-            Face::Regular,
-            11.0,
-            hex(P.muted, 1.0),
-        );
-        let content = Rect::new(rail + 22.0, 26.0, w - rail - 22.0 - right, h - 26.0);
-        let page_h = match self.page {
-            Page::Play => self.play_page(ui, content, content.y + self.scroll),
-            Page::Versions => self.versions_page(ui, content, content.y + self.scroll),
-            Page::Mods => self.mods_page(ui, content, content.y + self.scroll),
-            Page::Settings => self.settings_page(ui, content, content.y + self.scroll),
-        };
-        let overflow = (page_h - h + 24.0).max(0.0);
-        self.scroll = self.scroll.max(-overflow);
         if let Some(sign_in) = &self.sign_in {
             let state = sign_in.state();
             self.sign_in_dialog(ui, state);
         }
+    }
+
+    /// Returns the page's height.
+    fn account_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
+        ui.text(r.x, y, "Account", Face::Medium, 28.0, hex(P.ink, 1.0));
+        y += 46.0;
+        let current = self.signed_in().cloned();
+        let kept = horizon_client::offline_name::kept(&self.paths.home);
+        let (name, kind) = match &current {
+            Some(a) => (a.name.clone(), "Microsoft account".to_owned()),
+            None => (
+                kept.clone().unwrap_or_else(|| "Offline".to_owned()),
+                "Offline player name".to_owned(),
+            ),
+        };
+        // The account in use.
+        let card = Rect::new(r.x, y, r.w, 92.0);
+        ui.c.rect(card, 18.0, hex(P.plate_soft, 1.0));
+        let dot = Rect::new(card.x + 18.0, card.y + 22.0, 48.0, 48.0);
+        ui.c.rect(dot, 24.0, hex(P.accent, 1.0));
+        let initial = name
+            .chars()
+            .next()
+            .map(|c| c.to_uppercase().to_string())
+            .unwrap_or_else(|| "R".to_owned());
+        let iw = ui.c.measure(&initial, Face::Medium, 22.0);
+        ui.text(
+            dot.x + (48.0 - iw) / 2.0,
+            dot.y + (48.0 - 22.0) / 2.0,
+            &initial,
+            Face::Medium,
+            22.0,
+            hex(P.on_accent, 1.0),
+        );
+        let fitted = ui.c.fit(&name, Face::Medium, 20.0, card.w - 120.0);
+        ui.text(
+            card.x + 82.0,
+            card.y + 24.0,
+            &fitted,
+            Face::Medium,
+            20.0,
+            hex(P.ink, 1.0),
+        );
+        ui.text(
+            card.x + 82.0,
+            card.y + 52.0,
+            &kind,
+            Face::Regular,
+            13.0,
+            hex(P.muted, 1.0),
+        );
+        y += 92.0 + 20.0;
+        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
+        let mut index = 0;
+        let mut next = |y: &mut f32| {
+            index += 1;
+            let row = Rect::new(r.x, *y, r.w, ROW);
+            *y += ROW;
+            (row, index)
+        };
+        // The offline name.
+        let (row, i) = next(&mut y);
+        let editing_player = self.editing.as_ref().is_some_and(|e| e.player);
+        let detail = match (&self.editing, &kept) {
+            (Some(e), _) if e.player => format!("{}|", e.text),
+            (_, Some(name)) => format!("{name}. The game plays with this name, signed in or not."),
+            _ => "Not set. Pick the name the game calls you by.".to_owned(),
+        };
+        ui.row(row, i, "Offline", &detail, 90.0);
+        if editing_player {
+            if ui.row_button(row, "Save", true, true) {
+                let name = self.editing.take().map(|e| e.text).unwrap_or_default();
+                self.save_player_name(name.trim());
+                jni::show_keyboard(false);
+            }
+        } else if ui.row_button(row, "Edit", false, self.editing.is_none()) {
+            self.editing = Some(Editing {
+                text: kept.unwrap_or_default(),
+                player: true,
+            });
+            jni::take_typed();
+            jni::show_keyboard(true);
+        }
+        // Microsoft.
+        let (row, i) = next(&mut y);
+        match &current {
+            Some(a) => {
+                ui.row(
+                    row,
+                    i,
+                    "Microsoft",
+                    &format!("Signed in as {}.", a.name),
+                    90.0,
+                );
+                if ui.row_button(row, "Sign out", false, true) {
+                    let uuid = a.uuid.clone();
+                    let mut accounts = account::Accounts::load();
+                    if let Err(e) = accounts
+                        .remove(account::store(), &uuid)
+                        .and_then(|_| accounts.save())
+                    {
+                        self.error = Some(e);
+                    }
+                    self.accounts = account::Accounts::load();
+                }
+            }
+            None => {
+                ui.row(
+                    row,
+                    i,
+                    "Microsoft",
+                    "Not signed in. Sign in to play online servers.",
+                    90.0,
+                );
+                if ui.row_button(row, "Sign in", true, self.sign_in.is_none()) {
+                    self.start_sign_in();
+                }
+            }
+        }
+        // The other accounts kept on this phone.
+        let others: Vec<(String, String)> = self
+            .accounts
+            .accounts
+            .iter()
+            .filter(|a| current.as_ref().is_none_or(|c| c.uuid != a.uuid))
+            .map(|a| (a.name.clone(), a.uuid.clone()))
+            .collect();
+        if !others.is_empty() {
+            y += 12.0;
+            ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
+            y += 10.0;
+            ui.text(
+                r.x,
+                y,
+                "Saved accounts",
+                Face::Medium,
+                13.0,
+                hex(P.muted, 1.0),
+            );
+            y += 22.0;
+            for (name, uuid) in others {
+                let (row, i) = next(&mut y);
+                ui.row(row, i, &name, "Saved on this phone.", 90.0);
+                if ui.row_button(row, "Use", false, true) {
+                    let mut accounts = account::Accounts::load();
+                    accounts.selected = Some(uuid.clone());
+                    if let Err(e) = accounts.save() {
+                        self.error = Some(e);
+                    }
+                    self.accounts = account::Accounts::load();
+                }
+            }
+        }
+        y + 24.0
     }
 
     fn status(&self) -> &'static str {
@@ -424,107 +657,39 @@ impl Launcher {
     }
 
     /// Returns the page's height.
-    fn play_page(&mut self, ui: &mut Ui, r: Rect, y: f32) -> f32 {
-        let gap = 16.0;
-        let right_w = (r.w * 0.34).clamp(200.0, 340.0);
-        let left_w = (r.w - right_w - gap).max(160.0);
-        let card_h = 196.0f32.min(r.h - 12.0).max(150.0);
-        // The welcome card.
-        let card = Rect::new(r.x, y, left_w, card_h);
-        ui.c.rect(card, 18.0, hex(P.plate, 1.0));
-        ui.text(
-            card.x + 26.0,
-            card.y + 22.0,
-            "Welcome back.",
-            Face::Regular,
-            15.0,
-            hex(P.muted, 1.0),
-        );
-        ui.text(
-            card.x + 26.0,
-            card.y + 44.0,
-            "Minecraft Java",
-            Face::Medium,
-            36.0,
-            hex(P.ink, 1.0),
-        );
-        ui.text(
-            card.x + 26.0,
-            card.y + 92.0,
-            "Your new journey starts here.",
-            Face::Regular,
-            14.0,
-            hex(P.ink_soft, 1.0),
-        );
-        let chip_y = card.bottom() - 44.0;
-        let chip = Rect::new(card.x + 26.0, chip_y, 168.0, 30.0);
-        ui.c.rect(chip, 15.0, hex(P.page, 1.0));
-        ui.text(
-            chip.x + 14.0,
-            chip.y + 8.0,
-            &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
-            Face::Regular,
-            12.0,
-            hex(P.ink, 1.0),
-        );
-        let state = Rect::new(chip.right() + 10.0, chip_y, 138.0, 30.0);
-        ui.c.rect(state, 15.0, hex(P.page, 1.0));
-        ui.text(
-            state.x + 14.0,
-            state.y + 8.0,
-            self.status(),
-            Face::Regular,
-            12.0,
-            hex(P.ink, 1.0),
-        );
-        let reload = Rect::new(card.right() - 112.0, chip_y - 2.0, 86.0, 34.0);
-        if ui.button(reload, "Reload", false, true) {
-            self.minecraft = None;
-        }
-        // The version card: what plays, and the one action.
-        let right_card = Rect::new(card.right() + gap, y, right_w, card_h);
-        ui.c.rect(right_card, 18.0, hex(P.plate, 1.0));
-        ui.text(
-            right_card.x + 22.0,
-            right_card.y + 20.0,
-            "Selected version",
-            Face::Regular,
-            13.0,
-            hex(P.muted, 1.0),
-        );
-        ui.text(
-            right_card.x + 22.0,
-            right_card.y + 42.0,
+    fn play_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
+        let caption = format!(
+            "Minecraft {} · {}",
             horizon_core::VANILLA_VERSION,
-            Face::Medium,
-            32.0,
-            hex(P.ink, 1.0),
+            self.status()
         );
-        ui.text(
-            right_card.x + 22.0,
-            right_card.y + 86.0,
-            "Vanilla, single player and servers",
-            Face::Regular,
-            12.0,
-            hex(P.muted, 1.0),
-        );
+        ui.text(r.x, y, &caption, Face::Regular, 12.0, hex(P.muted, 1.0));
+        y += 20.0;
+        let display = 44.0;
+        ui.text(r.x, y, "REKO Launcher", Face::Medium, display, hex(P.ink, 1.0));
+        // Play, the page's one main action.
+        let play = Rect::new(r.right() - 148.0, y + 4.0, 148.0, 44.0);
         let ready = self.paths.prepared() && !self.busy();
-        let play = Rect::new(
-            right_card.x + 22.0,
-            right_card.bottom() - 60.0,
-            (right_card.w - 44.0).max(80.0),
-            42.0,
-        );
         if ui.button(play, "Play", true, ready) {
             match install::game_args(&self.paths) {
                 Ok(args) => self.play = Some(args),
                 Err(e) => self.error = Some(e),
             }
         }
-        // Under the cards: a crash, an update, and the running task.
-        let mut y2 = y + card_h + 14.0;
+        y += ui.c.line(Face::Medium, display) + 6.0;
+        let about = format!(
+            "{} for Android · Minecraft: Java Edition {}, rewritten in Rust and checked against the game itself.",
+            super::BUILD,
+            horizon_core::VANILLA_VERSION
+        );
+        for line in ui.c.wrap(&about, Face::Regular, 14.0, r.w.min(620.0)) {
+            ui.text(r.x, y, &line, Face::Regular, 14.0, hex(P.ink_soft, 1.0));
+            y += 21.0;
+        }
+        y += 18.0;
+        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
         if let Some(crash) = self.crash.clone() {
-            let row = Rect::new(r.x, y2, r.w, ROW);
+            let row = Rect::new(r.x, y, r.w, ROW);
             ui.c.rect(
                 Rect::new(row.x - 10.0, row.y + row.h / 2.0 - 3.0, 6.0, 6.0),
                 3.0,
@@ -534,11 +699,11 @@ impl Launcher {
             if ui.row_button(row, "Dismiss", false, true) {
                 self.crash = None;
             }
-            y2 += ROW;
+            y += ROW;
         }
         let release = self.update.lock().unwrap().clone();
         if let Some(release) = release {
-            let row = Rect::new(r.x, y2, r.w, ROW);
+            let row = Rect::new(r.x, y, r.w, ROW);
             let size = format!("{} MB", release.size >> 20);
             ui.row(
                 row,
@@ -552,80 +717,64 @@ impl Launcher {
                     update::install(&release, paths, log)
                 });
             }
-            y2 += ROW;
+            y += ROW;
         }
-        y2 = self.task_and_error(ui, r, y2 + 10.0);
-        y2 - self.scroll
-    }
-
-    /// The versions page: the game files, the account and the preparation.
-    fn versions_page(&mut self, ui: &mut Ui, r: Rect, mut y: f32) -> f32 {
-        ui.text(r.x, y, "Versions", Face::Medium, 34.0, hex(P.ink, 1.0));
-        y += 44.0;
-        ui.c.rule(r.x, y, r.w, hex(P.rule, 1.0));
-        let mut index = 0;
-        let mut next = |y: &mut f32| {
-            index += 1;
-            let row = Rect::new(r.x, *y, r.w, ROW);
-            *y += ROW;
-            (row, index)
-        };
         // 01 who plays.
-        let (row, i) = next(&mut y);
+        let row = Rect::new(r.x, y, r.w, ROW);
         let (name, detail) = match self.signed_in() {
-            Some(a) => (
-                format!("Playing as {}", a.name),
-                "Your Microsoft account. Online-mode servers know you by it.".to_owned(),
-            ),
+            Some(a) => (format!("Playing as {}", a.name), "Your Microsoft account. Online-mode servers know you by it.".to_owned()),
             None => (
                 "Not signed in".to_owned(),
-                "The game plays offline with the name in Settings. Signing in adds online-mode servers."
-                    .to_owned(),
+                "Sign in with the Microsoft account that owns Minecraft: Java Edition. Horizon downloads the game files with it.".to_owned(),
             ),
         };
-        ui.row(row, i, &name, &detail, 110.0);
-        if self.signed_in().is_none() && ui.row_button(row, "Sign in", false, self.sign_in.is_none())
+        ui.row(row, 1, &name, &detail, 110.0);
+        if self.signed_in().is_none()
+            && ui.row_button(row, "Sign in", false, self.sign_in.is_none())
         {
             self.start_sign_in();
         }
+        y += ROW;
         // 02 the game files.
-        let (row, i) = next(&mut y);
+        let row = Rect::new(r.x, y, r.w, ROW);
         let detail = match self.minecraft() {
             Some(dir) if dir == self.paths.copied_minecraft() => {
                 "From the Minecraft folder you copied to this phone.".to_owned()
             }
-            Some(_) => "Downloaded from Mojang.".to_owned(),
+            Some(_) => "Downloaded from Mojang for your account.".to_owned(),
             None => format!(
-                "Not on this phone yet. Install downloads it from Mojang, or copy a Minecraft folder with {} to {}.",
+                "Not on this phone yet. Signing in downloads it, or copy a Minecraft folder with {} to {}.",
                 horizon_core::VANILLA_VERSION,
                 self.paths.copied_minecraft().display()
             ),
         };
         ui.row(
             row,
-            i,
+            2,
             &format!("Minecraft {}", horizon_core::VANILLA_VERSION),
             &detail,
             110.0,
         );
+        y += ROW;
         // 03 the resources, prepared from them.
-        let (row, i) = next(&mut y);
+        let row = Rect::new(r.x, y, r.w, ROW);
         let (detail, label) = if self.paths.prepared() {
             (
-                "Prepared. REKO Launcher built them from your own Minecraft.",
+                "Prepared. Horizon built them from your own Minecraft.",
                 "Prepare again",
             )
         } else {
             (
-                "Not prepared. REKO Launcher builds them from the files of your own Minecraft, once.",
+                "Not prepared. Horizon builds them from the files of your own Minecraft, once.",
                 "Install",
             )
         };
         let wide = ui.button_width(label);
-        ui.row(row, i, "Resources", detail, wide);
+        ui.row(row, 3, "Resources", detail, wide);
         if ui.row_button(row, label, !self.paths.prepared(), !self.busy()) {
             self.prepare();
         }
+        y += ROW;
         y = self.task_and_error(ui, r, y + 12.0);
         y - self.scroll
     }
@@ -871,6 +1020,19 @@ impl Launcher {
                 "touchControls",
                 if on { "true" } else { "false" },
             );
+        }
+        // The launcher's sounds.
+        let (row, i) = next(&mut y);
+        ui.row(
+            row,
+            i,
+            "Sounds",
+            "A short sound on a press, when a page opens and when the app starts.",
+            48.0,
+        );
+        if let Some(on) = ui.switch(row, self.sounds) {
+            self.sounds = on;
+            set_preference(&self.paths.home, "sounds", if on { "true" } else { "false" });
         }
         // The control layout, and Zalith Launcher 2's layouts in and out.
         let (row, i) = next(&mut y);
@@ -1143,4 +1305,15 @@ fn set_preference(dir: &std::path::Path, key: &str, value: &str) {
         .collect();
     lines.push(format!("{key}:{value}"));
     let _ = std::fs::write(path, lines.join("\n") + "\n");
+}
+
+/// One colour mixed towards another, `t` from 0 to 1.
+fn blend(a: [f32; 4], b: [f32; 4], t: f32) -> [f32; 4] {
+    let mix = |x: f32, y: f32| x + (y - x) * t;
+    [
+        mix(a[0], b[0]),
+        mix(a[1], b[1]),
+        mix(a[2], b[2]),
+        mix(a[3], b[3]),
+    ]
 }

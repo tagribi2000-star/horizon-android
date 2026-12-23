@@ -10,6 +10,8 @@ import android.hardware.Sensor;
 import android.hardware.SensorEvent;
 import android.hardware.SensorEventListener;
 import android.hardware.SensorManager;
+import android.media.AudioAttributes;
+import android.media.SoundPool;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -65,6 +67,8 @@ public class HorizonActivity extends NativeActivity {
     private String toSave;
     private boolean keyboardShown;
     private SensorEventListener gyroscope;
+    private SoundPool sounds;
+    private final java.util.Map<String, Integer> soundIds = new java.util.HashMap<>();
 
     @Override
     protected void onCreate(Bundle state) {
@@ -72,6 +76,7 @@ public class HorizonActivity extends NativeActivity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         sink = new TextSink(this);
         addContentView(sink, new ViewGroup.LayoutParams(1, 1));
+        initSounds();
         if (Build.VERSION.SDK_INT >= 30) {
             // The keyboard also hides on its own arrow or a swipe, which the
             // game has to know to show it again on the next press.
@@ -90,6 +95,32 @@ public class HorizonActivity extends NativeActivity {
                     OnBackInvokedDispatcher.PRIORITY_DEFAULT, () -> nativeKey(3));
         }
         immersive();
+    }
+
+    /** REKO's own UI sounds: four short ones, loaded once. */
+    private void initSounds() {
+        if (sounds != null) {
+            return;
+        }
+        SoundPool.Builder builder = new SoundPool.Builder();
+        builder.setMaxStreams(4);
+        builder.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_ASSISTANCE_SONIFICATION)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                .build());
+        sounds = builder.build();
+        soundIds.put("click", sounds.load(this, R.raw.reko_click, 1));
+        soundIds.put("open", sounds.load(this, R.raw.reko_open, 1));
+        soundIds.put("close", sounds.load(this, R.raw.reko_close, 1));
+        soundIds.put("start", sounds.load(this, R.raw.reko_start, 1));
+    }
+
+    private void playSound(String name) {
+        initSounds();
+        Integer id = soundIds.get(name);
+        if (id != null && id != 0) {
+            sounds.play(id, 0.6f, 0.6f, 1, 0, 1.0f);
+        }
     }
 
     @Override
@@ -138,7 +169,7 @@ public class HorizonActivity extends NativeActivity {
                 runOnUiThread(() -> {
                     ClipboardManager manager = getSystemService(ClipboardManager.class);
                     if (manager != null) {
-                        manager.setPrimaryClip(ClipData.newPlainText("REKO Launcher", arg));
+                        manager.setPrimaryClip(ClipData.newPlainText("Horizon", arg));
                     }
                 });
                 return null;
@@ -163,6 +194,9 @@ public class HorizonActivity extends NativeActivity {
                 return null;
             case "vibrate":
                 vibrate(Integer.parseInt(arg));
+                return null;
+            case "sound":
+                runOnUiThread(() -> playSound(arg));
                 return null;
             case "native_lib_dir":
                 return getApplicationInfo().nativeLibraryDir;
@@ -359,7 +393,7 @@ public class HorizonActivity extends NativeActivity {
     /** Opens Android's installer on the downloaded update, or its setting to allow it first. */
     private void installUpdate() {
         if (!getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(this, "Allow REKO Launcher to install apps, then press Update again",
+            Toast.makeText(this, "Allow Horizon to install apps, then press Update again",
                     Toast.LENGTH_LONG).show();
             startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName())));

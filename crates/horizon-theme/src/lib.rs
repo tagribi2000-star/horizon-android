@@ -423,6 +423,24 @@ pub const DARK: Palette = Palette {
     dark: true,
 };
 
+/// REKO's own look: near-black pages with one luminous blue, for the
+/// launcher, the overlays and the game menu.
+pub const REKO: Palette = Palette {
+    page: 0x05070c,
+    plate_soft: 0x0c121c,
+    plate: 0x121b28,
+    surface: 0x0a1017,
+    rule: 0x1b2635,
+    ink: 0xf2f7ff,
+    ink_soft: 0xc9d6e6,
+    muted: 0x8fa0b5,
+    accent: 0x4fd8ff,
+    on_accent: 0x001018,
+    danger: 0xff5a72,
+    success: 0x46e0a0,
+    dark: true,
+};
+
 /// The launcher's and the website's blocky look ("Blocks" in `docs/design-system.md`): stone-dark
 /// (or lavender-light) neutrals with a violet cast, panels with a dark outline, a light bevel on top
 /// and a darker lip below, and the violet `face` of the one big action. The game's menus keep

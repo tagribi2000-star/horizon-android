@@ -146,6 +146,19 @@ pub fn set_activity(app: &winit::platform::android::activity::AndroidApp) {
 }
 
 /// Calls `HorizonActivity.platform(op, arg)`; `None` when it returned null or failed.
+/// A short REKO UI sound: `"click"`, `"open"`, `"close"` or `"start"`.
+/// Silent when the player turned sounds off in the launcher's settings.
+pub fn sound(name: &str) {
+    let off = std::env::var("HORIZON_HOME")
+        .ok()
+        .map(std::path::PathBuf::from)
+        .and_then(|home| horizon_client::ui_theme::preference(&home, "sounds"))
+        .is_some_and(|v| v == "false");
+    if !off {
+        platform("sound", name);
+    }
+}
+
 pub fn platform(op: &str, arg: &str) -> Option<String> {
     let context = ndk_context::android_context();
     // SAFETY: android-activity put the process's JavaVM in the context before

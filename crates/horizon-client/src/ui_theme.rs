@@ -39,6 +39,49 @@ pub fn set_preference(dir: &Path, key: &str, value: Option<&str>) {
     let _ = std::fs::write(dir.join("horizon.txt"), out);
 }
 
+/// Give the overlays and the game menus REKO's look: near-black pages, one
+/// luminous blue, soft rounded plates. Call it once at startup.
+pub fn install_reko() {
+    use horizon_client_render::menu_style::{
+        self, MenuStyle, OverlayColours, SettingsColours, Sizes, Surfaces,
+    };
+    let base = menu_style::NEUTRAL;
+    let style = MenuStyle {
+        settings: SettingsColours {
+            page: 0x05070c,
+            ink: 0xf2f7ff,
+            ink_soft: 0xc9d6e6,
+            muted: 0x8fa0b5,
+            outline: 0x000000,
+            accent: 0x4fd8ff,
+            face: 0x121b28,
+            face_hover: 0x1b2738,
+            success: 0x46e0a0,
+            warn: 0xffd24a,
+            danger: 0xff5a72,
+        },
+        overlay: OverlayColours {
+            page: 0x05070c,
+            backdrop_muted: 0x8fa0b5,
+            ink: 0xf2f7ff,
+            ink_soft: 0xc9d6e6,
+            rule: 0x1b2635,
+            accent: 0x4fd8ff,
+            on_accent: 0x001018,
+            lit: 0x8ceaff,
+            lit_edge: 0x4fd8ff,
+        },
+        sizes: Sizes {
+            radius: 12.0,
+            radius_plate: 16.0,
+            ..base.sizes
+        },
+        fonts: base.fonts,
+        surfaces: Surfaces::Flat,
+    };
+    menu_style::install(style);
+}
+
 /// The overlays' palette (`menu_style`) in the HUD's colour encoding, plus the
 /// translucent plates the overlays draw over the game.
 pub(crate) mod color {
@@ -880,9 +923,7 @@ pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
         color::hex(0x000000, 255),
     );
     wordmark(atlas, batch);
-    // The console's lines stay off the screen: the launcher's Diagnostics page
-    // and the log file keep them, and a real failure is reported as a summary.
-    let _ = logs;
+    draw_boot_log(atlas, batch, logs);
 }
 
 /// The wordmark with its tagline, centred.
@@ -892,14 +933,14 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "REKO");
+    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "Horizon");
     ui.text_centered(
         Face::Mono,
         small,
         ui.w / 2.0,
         top + size * 1.45 + small * 0.6,
         BOOT_LOG,
-        "Minecraft Reko Edition",
+        "Rust based minecraft client",
     );
     ui.finish();
 }

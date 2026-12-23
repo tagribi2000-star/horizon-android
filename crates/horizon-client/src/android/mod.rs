@@ -54,6 +54,7 @@ pub fn main(app: AndroidApp) {
     horizon_client::telemetry::mark_start();
     crate::entry::android_setup();
     horizon_client::logging::init(&paths.home, "Render thread");
+    horizon_client::ui_theme::install_reko();
     horizon_client::crash::install(paths.home.clone(), "client");
     jni::install_clipboard();
     log::info!("Horizon {BUILD} on {}", jni::platform("model", "").unwrap_or_default());
