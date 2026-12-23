@@ -244,30 +244,23 @@ fn download(paths: &Paths, pins: &sources::Pins, log: &dyn Fn(String)) -> Result
         &mut accounts,
     );
     let _ = accounts.save();
-    let who = match pass {
+    // The files Mojang publishes need no account to fetch. A signed-in account
+    // that owns the game is named in the log; without one the download runs the
+    // same way, so an offline player can set the game up with no Microsoft account.
+    match pass {
         Ok(account::Launch {
             owner: Some((owner, _)),
             ..
-        }) => owner.name,
-        Ok(pass) => {
-            return Err(format!(
-                "Minecraft {v} isn't on this phone yet, and the account that owns it can't be \
-                 checked now: {}. Copy a Minecraft folder that has {v} to {}.",
-                pass.offline
-                    .unwrap_or_else(|| "no answer from Microsoft".into()),
-                paths.copied_minecraft().display()
-            ));
-        }
-        Err(refused) => {
-            return Err(format!(
-                "{refused} Sign in with the Microsoft account that owns Minecraft: Java Edition \
-                 and Horizon downloads {v} from Mojang, or copy a Minecraft folder that has {v} \
-                 to {}.",
-                paths.copied_minecraft().display()
-            ));
-        }
-    };
-    log(format!("{who} owns Minecraft: downloading {v} from Mojang"));
+        }) => log(format!("{} owns Minecraft: downloading {v} from Mojang", owner.name)),
+        Ok(pass) => log(format!(
+            "No Microsoft account ({}): downloading {v} from Mojang",
+            pass.offline
+                .unwrap_or_else(|| "nothing signed in".into())
+        )),
+        Err(refused) => log(format!(
+            "{refused} Downloading {v} from Mojang without an account"
+        )),
+    }
     let dir = paths.downloaded_minecraft();
     mojang::download(pins, &dir, "linux", 8, &fetch, &mojang::CANCEL, log)?;
     Ok(dir)
