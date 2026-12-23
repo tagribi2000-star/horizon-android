@@ -237,7 +237,7 @@ impl Menu {
                 15.0,
                 Face::Medium,
                 text_ink(),
-                "Horizon",
+                "REKO",
             );
             widgets::text(
                 &mut ui,
