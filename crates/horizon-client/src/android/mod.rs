@@ -69,7 +69,11 @@ pub fn main(app: AndroidApp) {
     jni::set_wake(event_loop.create_proxy());
     let data = paths.data.clone();
     let home = paths.home.clone();
-    let mut shell = shell::Shell::new(launcher::Launcher::new(app, paths, crash));
+    let mut shell = shell::Shell::new(
+        launcher::Launcher::new(app.clone(), paths.clone(), crash),
+        app,
+        paths,
+    );
     if let Err(e) = event_loop.run_app(&mut shell) {
         log::error!("Horizon: the event loop stopped: {e}");
     }
@@ -77,6 +81,11 @@ pub fn main(app: AndroidApp) {
         log::error!("Horizon: {error}");
         horizon_client::crash::report_error(&home, "client", &*error);
         let _ = std::fs::write(data.join("last-crash.txt"), error.to_string());
+        // Start the app again, so the crash comes back as the launcher's
+        // summary instead of a closed app. The system launches the new
+        // activity; this process may end first.
+        jni::platform("restart", "");
+        std::thread::sleep(std::time::Duration::from_millis(600));
     }
     horizon_client::logging::flush();
     // A finished activity's process may host the next one, which needs a new

@@ -57,6 +57,19 @@ thread_local! {
 }
 
 /// The margins the debug screen keeps from the edges (`game/debug_keys.rs`).
+static QUIT_TO_LAUNCHER: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+
+/// The player chose Quit Game: the app goes back to the launcher instead of
+/// closing. The shell takes the request on its next frame.
+pub(crate) fn quit_to_launcher() {
+    QUIT_TO_LAUNCHER.store(true, std::sync::atomic::Ordering::SeqCst);
+}
+
+/// Takes the request, if there is one.
+pub(crate) fn take_quit_to_launcher() -> bool {
+    QUIT_TO_LAUNCHER.swap(false, std::sync::atomic::Ordering::SeqCst)
+}
+
 pub(crate) fn hud_margins() -> [f32; 4] {
     HUD_MARGINS.with(Cell::get)
 }
@@ -84,8 +97,9 @@ pub(crate) fn draw_touch(batch: &mut HudBatch, atlas: &horizon_client::hud::HudA
                 .draw(batch, atlas, o.in_game, o.screen, o.settings.opacity);
         }
         o.menu.draw(batch, atlas, o.screen, o.settings);
-        // No pointer on a phone: a finger taps where it lands, and the menu's
-        // pointer is put under it on touch-down (see `Role::Pointer` below).
+        if let Some(at) = o.pointer {
+            controls::draw_pointer(batch, atlas, at, 24.0 * o.screen.density);
+        }
     });
 }
 
@@ -1094,15 +1108,10 @@ impl AndroidGame {
                             gestures,
                             held: None,
                         },
-                        _ => {
-                            // A finger on a screen goes straight there: the
-                            // tap lands under it, with no pointer to drag.
-                            with_overlay(|o| o.pointer = Some(at));
-                            Role::Pointer {
-                                move_only: false,
-                                held: false,
-                            }
-                        }
+                        _ => Role::Pointer {
+                            move_only: false,
+                            held: false,
+                        },
                     },
                 };
                 self.contacts.insert(

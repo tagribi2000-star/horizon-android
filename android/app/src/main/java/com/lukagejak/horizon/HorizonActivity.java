@@ -198,6 +198,23 @@ public class HorizonActivity extends NativeActivity {
             case "sound":
                 runOnUiThread(() -> playSound(arg));
                 return null;
+            case "restart":
+                // Start the app again after a crash, so the launcher shows the
+                // summary instead of the app closing. The system launches it,
+                // so it outlives this process.
+                runOnUiThread(() -> {
+                    try {
+                        Intent again = getPackageManager().getLaunchIntentForPackage(getPackageName());
+                        if (again != null) {
+                            again.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+                            startActivity(again);
+                        }
+                    } catch (RuntimeException ignored) {
+                        // Nothing to relaunch with: the app just closes.
+                    }
+                    finish();
+                });
+                return null;
             case "native_lib_dir":
                 return getApplicationInfo().nativeLibraryDir;
             case "files_dir":

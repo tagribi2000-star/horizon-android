@@ -1,5 +1,6 @@
 //! The app's one event loop: the launcher until Play, then the game in the
 //! same window. Android gives a process one event loop, so both live in it.
+use super::install::Paths;
 use super::launcher::Launcher;
 use crate::game::android::AndroidGame;
 use winit::application::ApplicationHandler;
@@ -16,13 +17,36 @@ pub struct Shell {
     state: State,
     /// How the game ended, for the next start's launcher.
     pub error: Option<Box<dyn std::error::Error>>,
+    /// What a launcher made after the game needs: the activity and its folders.
+    app: winit::platform::android::activity::AndroidApp,
+    paths: Paths,
 }
 
 impl Shell {
-    pub fn new(launcher: Launcher) -> Self {
+    pub fn new(
+        launcher: Launcher,
+        app: winit::platform::android::activity::AndroidApp,
+        paths: Paths,
+    ) -> Self {
         Self {
             state: State::Launcher(Box::new(launcher)),
             error: None,
+            app,
+            paths,
+        }
+    }
+
+    /// Quit Game, or the world's session over: back to the launcher in the
+    /// same window, not out of the app.
+    fn back_to_launcher(&mut self, event_loop: &ActiveEventLoop) {
+        log::info!("Horizon: back to the launcher");
+        self.state = State::Launcher(Box::new(Launcher::new(
+            self.app.clone(),
+            self.paths.clone(),
+            None,
+        )));
+        if let State::Launcher(l) = &mut self.state {
+            l.resumed(event_loop);
         }
     }
 
@@ -82,6 +106,9 @@ impl ApplicationHandler for Shell {
                 event_loop.set_control_flow(ControlFlow::Poll);
             }
             State::Game(g) => g.about_to_wait(event_loop),
+        }
+        if crate::game::android::take_quit_to_launcher() {
+            self.back_to_launcher(event_loop);
         }
         self.play(event_loop);
     }

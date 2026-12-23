@@ -53,6 +53,8 @@ pub struct Launcher {
     sounds: bool,
     /// The start sound has played.
     greeted: bool,
+    /// How far the page has slid in, 0 to 1: it animates when the page changes.
+    anim: f32,
     started: Instant,
     /// The game's last crash, from its crash-reports folder.
     crash: Option<String>,
@@ -101,6 +103,7 @@ impl Launcher {
             touch,
             sounds,
             greeted: false,
+            anim: 0.0,
             started: Instant::now(),
             crash,
             insets: None,
@@ -353,6 +356,14 @@ impl Launcher {
         if pointer.is_some() {
             jni::sound("click");
         }
+        // The page slides in after a change; the frame loop keeps asking for
+        // frames until it has landed.
+        if self.anim < 1.0 {
+            self.anim = (self.anim + 0.12).min(1.0);
+            if let Some(w) = &self.window {
+                w.request_redraw();
+            }
+        }
         let scroll = std::mem::take(&mut self.pointer.scroll);
         self.scroll = (self.scroll + scroll).min(0.0);
         let tap_pointer = Pointer {
@@ -401,7 +412,9 @@ impl Launcher {
             hex(P.plate, 1.0),
         );
         let content = Rect::new(left, 0.0, w - left - right, h);
-        let top = 64.0;
+        // The page comes up into place after a change.
+        let ease = 1.0 - (1.0 - self.anim).powi(3);
+        let top = 64.0 + (1.0 - ease) * 26.0;
         let page_h = match self.page {
             Page::Play => self.play_page(ui, content, top + self.scroll),
             Page::Mods => self.mods_page(ui, content, top + self.scroll),
@@ -456,6 +469,7 @@ impl Launcher {
         if ui.tapped(chip) && !on {
             self.page = Page::Account;
             self.scroll = 0.0;
+            self.anim = 0.0;
             jni::sound("open");
         }
         let mut x = chip.x - 8.0;
@@ -480,6 +494,7 @@ impl Launcher {
             if ui.tapped(r) && self.page != page {
                 self.page = page;
                 self.scroll = 0.0;
+                self.anim = 0.0;
                 jni::sound(if page == Page::Play { "close" } else { "open" });
             }
             x -= 4.0;
