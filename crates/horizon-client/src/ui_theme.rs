@@ -880,7 +880,9 @@ pub fn draw_boot(atlas: &HudAtlas, batch: &mut HudBatch, logs: &[String]) {
         color::hex(0x000000, 255),
     );
     wordmark(atlas, batch);
-    draw_boot_log(atlas, batch, logs);
+    // The console's lines stay off the screen: the launcher's Diagnostics page
+    // and the log file keep them, and a real failure is reported as a summary.
+    let _ = logs;
 }
 
 /// The wordmark with its tagline, centred.
@@ -890,14 +892,14 @@ fn wordmark(atlas: &HudAtlas, batch: &mut HudBatch) {
     let small = (size * 0.25).clamp(micro(), 18.0);
     let block = size * 1.45 + small * 0.6 + small * 1.5;
     let top = (ui.h - block) / 2.0;
-    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "Horizon");
+    ui.text_centered(Face::SemiBold, size, ui.w / 2.0, top, BOOT_TEXT, "REKO");
     ui.text_centered(
         Face::Mono,
         small,
         ui.w / 2.0,
         top + size * 1.45 + small * 0.6,
         BOOT_LOG,
-        "Rust based minecraft client",
+        "Minecraft Reko Edition",
     );
     ui.finish();
 }
