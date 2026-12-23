@@ -347,7 +347,13 @@ pub fn game_args(paths: &Paths) -> Result<Vec<String>, String> {
         "--resources".to_owned(),
         paths.resources().display().to_string(),
     ];
-    if account::client_id().is_some() {
+    if let Some(name) = horizon_client::offline_name::kept(&paths.home) {
+        args.push("--name".into());
+        args.push(name);
+    }
+    // A signed-in account is used when there is one; without it the game plays
+    // offline under the kept player name, as the launcher's Settings says.
+    if account::Accounts::load().selected().is_some() {
         let session = account::session_for_game(&paths.home).map_err(|refused| {
             format!("{refused} Sign in with your Microsoft account in the launcher.")
         })?;
