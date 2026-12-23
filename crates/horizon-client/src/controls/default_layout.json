@@ -18,7 +18,7 @@
   "layers": [
     {
       "name": "top",
-      "uuid": "8af10cf8d70c42d1",
+      "uuid": "64888eca3b064efb",
       "hide": false,
       "hideWhenMouse": true,
       "hideWhenGamepad": true,
@@ -26,45 +26,12 @@
       "normalButtons": [
         {
           "text": {
-            "default": "H",
-            "matchQueue": []
-          },
-          "uuid": "dedf32f498a14034",
-          "position": {
-            "x": 0,
-            "y": 0
-          },
-          "buttonSize": {
-            "type": "percentage",
-            "widthDp": 50.0,
-            "heightDp": 50.0,
-            "widthPercentage": 1050,
-            "heightPercentage": 1050,
-            "widthReference": "screen_height",
-            "heightReference": "screen_height"
-          },
-          "buttonStyle": "21b054786830",
-          "visibilityType": "in_game",
-          "clickEvents": [
-            {
-              "type": "launcher_event",
-              "key": "launcher.event.switch_menu"
-            }
-          ],
-          "isSwipple": false,
-          "isPenetrable": false,
-          "isToggleable": false,
-          "textAlignment": "Center",
-          "textBold": true
-        },
-        {
-          "text": {
             "default": "...",
             "matchQueue": []
           },
-          "uuid": "2f978dee6832419a",
+          "uuid": "c06c7e644ef34770",
           "position": {
-            "x": 1150,
+            "x": 0,
             "y": 0
           },
           "buttonSize": {
@@ -95,7 +62,7 @@
             "default": "E",
             "matchQueue": []
           },
-          "uuid": "6d1a3b6bb51049a5",
+          "uuid": "daa9e8bd57d248d4",
           "position": {
             "x": 3900,
             "y": 0
@@ -128,7 +95,7 @@
             "default": "T",
             "matchQueue": []
           },
-          "uuid": "6f61005e3d85474b",
+          "uuid": "c930f741098745be",
           "position": {
             "x": 4450,
             "y": 0
@@ -161,7 +128,7 @@
             "default": "ESC",
             "matchQueue": []
           },
-          "uuid": "589691c42f2d4e40",
+          "uuid": "061d5d0f9561475a",
           "position": {
             "x": 5000,
             "y": 0
@@ -194,7 +161,7 @@
             "default": "MENU",
             "matchQueue": []
           },
-          "uuid": "d67a870d06c44ca0",
+          "uuid": "33ff767074d145ff",
           "position": {
             "x": 5550,
             "y": 0
@@ -227,7 +194,7 @@
             "default": "TAB",
             "matchQueue": []
           },
-          "uuid": "6fe8ffab54544345",
+          "uuid": "22eead32ac8245ef",
           "position": {
             "x": 6100,
             "y": 0
@@ -261,7 +228,7 @@
     },
     {
       "name": "act",
-      "uuid": "e78b62b294844fd9",
+      "uuid": "e1eb31b5fb3b46db",
       "hide": false,
       "hideWhenMouse": true,
       "hideWhenGamepad": true,
@@ -272,7 +239,7 @@
             "default": "HIT",
             "matchQueue": []
           },
-          "uuid": "b6b57a34bc194487",
+          "uuid": "2e115809c1894ab4",
           "position": {
             "x": 7500,
             "y": 5600
@@ -305,7 +272,7 @@
             "default": "JUMP",
             "matchQueue": []
           },
-          "uuid": "ae13a095d996430e",
+          "uuid": "c6a1ff7e9e754fdd",
           "position": {
             "x": 8900,
             "y": 5600
@@ -338,7 +305,7 @@
             "default": "SNEAK",
             "matchQueue": []
           },
-          "uuid": "d601cc4882fd4b1d",
+          "uuid": "b0f59d3274e34818",
           "position": {
             "x": 8900,
             "y": 6700
@@ -371,7 +338,7 @@
             "default": "▲",
             "matchQueue": []
           },
-          "uuid": "84aa09afaca942b0",
+          "uuid": "39238632a10e492f",
           "position": {
             "x": 8200,
             "y": 7700
@@ -404,7 +371,7 @@
             "default": "▼",
             "matchQueue": []
           },
-          "uuid": "915601011a944394",
+          "uuid": "c1f26c2d9e0a4609",
           "position": {
             "x": 8200,
             "y": 9200
@@ -437,7 +404,7 @@
             "default": "◀",
             "matchQueue": []
           },
-          "uuid": "813d3ab57dbf4fe6",
+          "uuid": "674a9e7ef94c4c39",
           "position": {
             "x": 7300,
             "y": 8450
@@ -470,7 +437,7 @@
             "default": "▶",
             "matchQueue": []
           },
-          "uuid": "b9c58ed9e3b342ff",
+          "uuid": "b22b31246d214c01",
           "position": {
             "x": 9100,
             "y": 8450
@@ -503,7 +470,7 @@
             "default": "Z",
             "matchQueue": []
           },
-          "uuid": "468a40778041405c",
+          "uuid": "2829d0e2ba044122",
           "position": {
             "x": 5600,
             "y": 9000
@@ -536,7 +503,7 @@
             "default": "Q",
             "matchQueue": []
           },
-          "uuid": "1556f40f571749df",
+          "uuid": "3c20550c9ed54faf",
           "position": {
             "x": 6400,
             "y": 9000
@@ -569,7 +536,7 @@
             "default": "F",
             "matchQueue": []
           },
-          "uuid": "e4251e4547554a1c",
+          "uuid": "e200157005d34f3e",
           "position": {
             "x": 6400,
             "y": 8200
@@ -603,7 +570,7 @@
     },
     {
       "name": "move",
-      "uuid": "1187aad7bc134d88",
+      "uuid": "7c9f7fd4fb99411c",
       "hide": false,
       "hideWhenMouse": true,
       "hideWhenGamepad": true,
@@ -612,7 +579,7 @@
       "textBoxes": [],
       "joystickButtons": [
         {
-          "uuid": "9f89c56251a94043",
+          "uuid": "dd60661b01e448f2",
           "position": {
             "x": 700,
             "y": 7600
@@ -626,6 +593,51 @@
           ]
         }
       ]
+    },
+    {
+      "name": "back",
+      "uuid": "2f9c695d653f4021",
+      "hide": false,
+      "hideWhenMouse": true,
+      "hideWhenGamepad": true,
+      "visibilityType": "in_menu",
+      "normalButtons": [
+        {
+          "text": {
+            "default": "✕",
+            "matchQueue": []
+          },
+          "uuid": "d7e57fa986e34ab3",
+          "position": {
+            "x": 9300,
+            "y": 0
+          },
+          "buttonSize": {
+            "type": "percentage",
+            "widthDp": 50.0,
+            "heightDp": 50.0,
+            "widthPercentage": 850,
+            "heightPercentage": 850,
+            "widthReference": "screen_height",
+            "heightReference": "screen_height"
+          },
+          "buttonStyle": "21b054786830",
+          "visibilityType": "in_menu",
+          "clickEvents": [
+            {
+              "type": "key",
+              "key": "GLFW_KEY_ESCAPE"
+            }
+          ],
+          "isSwipple": false,
+          "isPenetrable": false,
+          "isToggleable": false,
+          "textAlignment": "Center",
+          "textBold": true
+        }
+      ],
+      "textBoxes": [],
+      "joystickButtons": []
     }
   ],
   "styles": [

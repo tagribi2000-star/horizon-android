@@ -1,6 +1,7 @@
-//! The game menu, after Zalith Launcher 2's floating ball: a ball over the
-//! game that drags anywhere and, tapped, opens the menu (the layout editor,
-//! gestures, the gyroscope, the controls' opacity, the keyboard).
+//! The game menu, after Zalith Launcher 2's floating ball: REKO's round R
+//! over the game that drags anywhere and, tapped, opens the layout editor.
+//! The menu itself (gestures, the gyroscope, opacity, the keyboard) is the
+//! layout's own MENU button.
 use super::widgets::{self, Hits, muted, plate_fill, text_ink};
 use super::*;
 use crate::ui_theme::Face;
@@ -107,7 +108,13 @@ impl Menu {
         {
             self.on_ball = None;
             if !dragged {
-                self.open = !self.open;
+                // A tap opens the layout editor; the menu itself stays on the
+                // layout's own MENU button.
+                if self.open {
+                    self.open = false;
+                    return None;
+                }
+                return Some(Choice::EditControls);
             }
             return None;
         }
@@ -137,7 +144,7 @@ impl Menu {
             (x + r).round(),
             (y + r).round(),
             [r; 4],
-            plate_fill(),
+            widgets::reko_ball_fill(),
         );
         ui.border_px(
             (x - r).round(),
@@ -145,8 +152,8 @@ impl Menu {
             (x + r).round(),
             (y + r).round(),
             [r; 4],
-            1.0f32.max(d.round()),
-            widgets::accent(),
+            2.0f32.max(d.round()),
+            widgets::reko_ball_edge(),
         );
         widgets::centred(
             &mut ui,
@@ -158,8 +165,8 @@ impl Menu {
             },
             13.0,
             Face::SemiBold,
-            text_ink(),
-            "H",
+            widgets::reko_ball_ink(),
+            "R",
         );
         if self.open {
             let w = 560.0 * d;
@@ -237,7 +244,7 @@ impl Menu {
                 15.0,
                 Face::Medium,
                 text_ink(),
-                "REKO",
+                "Horizon",
             );
             widgets::text(
                 &mut ui,
