@@ -12,7 +12,7 @@ android {
     compileSdk 35
 
     defaultConfig {
-        applicationId testBuild ? 'com.lukagejak.horizon.test' : 'com.lukagejak.horizon'
+        applicationId testBuild ? 'com.reko.launcher.test' : 'com.reko.launcher'
         manifestPlaceholders = [horizonLabel: testBuild ? 'Horizon Test' : '@string/app_name']
         minSdk 29
         targetSdk 35
