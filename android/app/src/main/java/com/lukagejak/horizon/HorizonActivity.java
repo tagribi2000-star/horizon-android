@@ -138,7 +138,7 @@ public class HorizonActivity extends NativeActivity {
                 runOnUiThread(() -> {
                     ClipboardManager manager = getSystemService(ClipboardManager.class);
                     if (manager != null) {
-                        manager.setPrimaryClip(ClipData.newPlainText("Horizon", arg));
+                        manager.setPrimaryClip(ClipData.newPlainText("REKO Launcher", arg));
                     }
                 });
                 return null;
@@ -359,7 +359,7 @@ public class HorizonActivity extends NativeActivity {
     /** Opens Android's installer on the downloaded update, or its setting to allow it first. */
     private void installUpdate() {
         if (!getPackageManager().canRequestPackageInstalls()) {
-            Toast.makeText(this, "Allow Horizon to install apps, then press Update again",
+            Toast.makeText(this, "Allow REKO Launcher to install apps, then press Update again",
                     Toast.LENGTH_LONG).show();
             startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
                     Uri.parse("package:" + getPackageName())));
