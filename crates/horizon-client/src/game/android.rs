@@ -84,9 +84,8 @@ pub(crate) fn draw_touch(batch: &mut HudBatch, atlas: &horizon_client::hud::HudA
                 .draw(batch, atlas, o.in_game, o.screen, o.settings.opacity);
         }
         o.menu.draw(batch, atlas, o.screen, o.settings);
-        if let Some(at) = o.pointer {
-            controls::draw_pointer(batch, atlas, at, 24.0 * o.screen.density);
-        }
+        // No pointer on a phone: a finger taps where it lands, and the menu's
+        // pointer is put under it on touch-down (see `Role::Pointer` below).
     });
 }
 
@@ -1095,10 +1094,15 @@ impl AndroidGame {
                             gestures,
                             held: None,
                         },
-                        _ => Role::Pointer {
-                            move_only: false,
-                            held: false,
-                        },
+                        _ => {
+                            // A finger on a screen goes straight there: the
+                            // tap lands under it, with no pointer to drag.
+                            with_overlay(|o| o.pointer = Some(at));
+                            Role::Pointer {
+                                move_only: false,
+                                held: false,
+                            }
+                        }
                     },
                 };
                 self.contacts.insert(
