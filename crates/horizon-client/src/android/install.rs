@@ -244,23 +244,32 @@ fn download(paths: &Paths, pins: &sources::Pins, log: &dyn Fn(String)) -> Result
         &mut accounts,
     );
     let _ = accounts.save();
-    // The files Mojang publishes need no account to fetch. A signed-in account
-    // that owns the game is named in the log; without one the download runs the
-    // same way, so an offline player can set the game up with no Microsoft account.
-    match pass {
+    // Only an account that owns Minecraft: Java Edition fetches the game files:
+    // the download is Mojang's, under their terms, and it is checked here.
+    let who = match pass {
         Ok(account::Launch {
             owner: Some((owner, _)),
             ..
-        }) => log(format!("{} owns Minecraft: downloading {v} from Mojang", owner.name)),
-        Ok(pass) => log(format!(
-            "No Microsoft account ({}): downloading {v} from Mojang",
-            pass.offline
-                .unwrap_or_else(|| "nothing signed in".into())
-        )),
-        Err(refused) => log(format!(
-            "{refused} Downloading {v} from Mojang without an account"
-        )),
-    }
+        }) => owner.name,
+        Ok(pass) => {
+            return Err(format!(
+                "Minecraft {v} isn't on this phone yet, and the account that owns it can't be \
+                 checked now: {}. Copy a Minecraft folder that has {v} to {}.",
+                pass.offline
+                    .unwrap_or_else(|| "no answer from Microsoft".into()),
+                paths.copied_minecraft().display()
+            ));
+        }
+        Err(refused) => {
+            return Err(format!(
+                "{refused} Sign in with the Microsoft account that owns Minecraft: Java Edition \
+                 and REKO downloads {v} from Mojang, or copy a Minecraft folder that has {v} \
+                 to {}.",
+                paths.copied_minecraft().display()
+            ));
+        }
+    };
+    log(format!("{who} owns Minecraft: downloading {v} from Mojang"));
     let dir = paths.downloaded_minecraft();
     mojang::download(pins, &dir, "linux", 8, &fetch, &mojang::CANCEL, log)?;
     Ok(dir)
@@ -318,7 +327,7 @@ pub fn install(app: &AndroidApp, paths: &Paths, log: &dyn Fn(String)) -> Result<
         inputs: Default::default(),
         output: None,
     };
-    log("Preparing REKO Launcher's resources (this takes a few minutes)".into());
+    log("Preparing Horizon's resources (this takes a few minutes)".into());
     horizon_prepare::prepare(&options, &|line| log(line.into()))?;
     log("Copying the sounds".into());
     if let Err(e) = horizon_prepare::sounds(&paths.root, Some(&minecraft), &|line| log(line.into()))
